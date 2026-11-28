@@ -26,3 +26,26 @@ python3 transcript.py --port 8091
 ```sh
 python3 -m unittest -v
 ```
+
+## 节目文字服务
+
+`service.py` 把四个渠道的来件整理成发布、复核、呈现与确认的权威台账，并提供本地发布与接收接口。原文通知只认竞赛办公室的发布身份；正式译文需要有效译制身份、该语言的独立复核身份，并指向仍适用于所选发布时段的原文版本。交班后旧客户端重发的内容按实际受理时刻核定授权区间，不信任其自称的制作时间。
+
+```sh
+python3 service.py --port 8092 --load data/observations.jsonl
+```
+
+- `POST /reset` 清空台账，可随请求体 `{"records": [...]}` 一次载入合成来件，供反复演练。
+- `POST /ingest` 受理一份来件（或数组），返回受理结论与拒收原因。
+- `GET /terminals` 列出已登记终端；`GET /terminals/{id}/feed?after=N` 供终端从实际收到的位置续读，事件区分正式消息（`official`）、普通字幕（`caption`）、原文回退（`fallback`）和已撤回（`withdrawn`）。撤回事件标明旧时段可补发（`replaceable`）还是不可替换（`fixed`），无法替换的旧画面不会被说成已经更正。
+- `GET /messages/{notice}` 场馆主管视角：权威来源、各版本状态、尚缺哪种语言的复核、实际在哪些频道呈现（以回执为准）、各版本确认人数。
+- `GET /desks/{person}` 译制席视角：只看得到自己委派内的字幕、译文与交接状态。
+- `GET /audit` 全部来件的处理留痕。
+
+观众确认指向具体通知版本，按本次节目登记的本人凭据去重——同一观众经多台终端代办呈现只记一人，未认证终端可呈现公开消息但不计入响应人数。仅改措辞且办公室在新版本上声明 `carry_ack` 时旧确认才接续；改变出场时间等实质内容必须看过新版后重新确认。
+
+`drill.py` 是直播演练脚本：经真实的发布与接收接口回放合成来件，打印每份来件的受理结论、各终端续读到的事件，以及主管与译制席视角。
+
+```sh
+python3 drill.py --data data/observations.jsonl --message start-message --desk ling-63
+```
